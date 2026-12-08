@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import sqlite3
 import time
 from collections import defaultdict
@@ -32,6 +33,7 @@ from fantasy_analyzer.analysis.projection_performance import get_projection_perf
 from fantasy_analyzer.analysis.weekly_digest import get_weekly_preview, get_weekly_recap
 
 router = APIRouter()
+log = logging.getLogger(__name__)
 
 
 def _luck_verdict(diff: float) -> str:
@@ -254,10 +256,20 @@ def playoff_scenarios(season: int, con: sqlite3.Connection = Depends(get_db)) ->
         return {"season": season, "ready": False, "message": "No data for that season.", "teams": []}
     try:
         result = get_playoff_scenarios(con, row[0], season, row[1])
-    except httpx.HTTPError:
+    except httpx.HTTPError as e:
+        log.warning("Playoff scenarios live fetch failed: %r", e)
         if cached:
             return cached[1]
-        raise HTTPException(status_code=503, detail="Live scores are unavailable right now. Try again shortly.")
+        # Name the source that failed: it's the only way to diagnose this from outside the server
+        status = getattr(getattr(e, "response", None), "status_code", None)
+        try:
+            source = e.request.url.host
+        except RuntimeError:  # httpx raises this when no request is attached
+            source = "unknown source"
+        raise HTTPException(
+            status_code=503,
+            detail=f"Live scores are unavailable right now ({source}: {status or type(e).__name__}). Try again shortly.",
+        )
     _scenario_cache[season] = (time.monotonic(), result)
     return result
 
