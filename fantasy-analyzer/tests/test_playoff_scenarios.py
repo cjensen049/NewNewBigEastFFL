@@ -67,18 +67,23 @@ def test_unfinished_previous_week_is_read_live_and_listed(monkeypatch):
         CREATE TABLE players (player_id TEXT, team TEXT);
         CREATE TABLE player_projections (season INT, week INT, player_id TEXT, projected_pts REAL);
         INSERT INTO leagues VALUES ('L', 1);
-        INSERT INTO owners VALUES ('u1', 'A'), ('u2', 'B');
-        INSERT INTO league_owners VALUES ('L', 'u1', 1), ('L', 'u2', 2);
         INSERT INTO matchups VALUES ('L', 1, 1, 1, 100, 0), ('L', 1, 1, 2, 90, 0);
         INSERT INTO players VALUES ('p1', 'DAL'), ('p2', 'SEA');
         INSERT INTO player_projections VALUES (2026, 2, 'p1', 20), (2026, 2, 'p2', 10),
                                               (2026, 3, 'p1', 20), (2026, 3, 'p2', 10);
     """)
 
+    for i, name in enumerate("ABCDEFGH", 1):  # at least as many teams as playoff spots
+        con.execute("INSERT INTO owners VALUES (?, ?)", (name, name))
+        con.execute("INSERT INTO league_owners VALUES ('L', ?, ?)", (name, i))
+
     def live(league_id, season, week):
         in_progress = week == 2
-        points = (50.0, 70.0) if in_progress else (0.0, 0.0)
-        rows = [{"roster_id": i, "matchup_id": 1, "points": points[i - 1], "starters": [f"p{i}"]} for i in (1, 2)]
+        points = (50, 70, 80, 81, 82, 83, 84, 85) if in_progress else (0,) * 8
+        rows = [
+            {"roster_id": i, "matchup_id": (i + 1) // 2, "points": points[i - 1], "starters": [f"p{i}"]}
+            for i in range(1, 9)
+        ]
         return rows, {"DAL": 0.5 if in_progress else 1.0, "SEA": 0.0 if in_progress else 1.0}
 
     monkeypatch.setattr(playoff_scenarios, "fetch_live_week", live)
