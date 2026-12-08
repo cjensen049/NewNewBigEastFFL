@@ -21,6 +21,7 @@ import httpx
 import numpy as np
 
 from fantasy_analyzer.analysis.weekly_digest import last_completed_week
+from fantasy_analyzer.scraping.sleeper_projections import DEFAULT_SCORING, fetch_week_projections
 
 _BY_RECORD = 4
 _SPOTS = 6
@@ -257,18 +258,68 @@ def fetch_live_week(league_id: str, season: int, week: int) -> tuple[list[dict],
     return matchups.json() or [], left
 
 
+def _lineup(matchup: dict, game_left: dict, nfl_team: dict, proj: dict, average: float) -> dict:
+    """One roster's live state: points so far, projected points to come, and
+    whether any starter's NFL game is unfinished."""
+    starters = matchup.get("starters") or []
+    left = [game_left.get(nfl_team.get(p), 0.0) for p in starters]
+    total = sum(proj.get(p, 0.0) for p in starters)
+    remaining = sum(proj.get(p, 0.0) * f for p, f in zip(starters, left))
+    if not total and left:  # no projections to be had: use the season average
+        total = average
+        remaining = total * float(np.mean(left))
+    return {
+        "week_points": float(matchup.get("points") or 0.0),
+        "remaining": remaining,
+        "projected_total": total,
+        "playing": any(left),
+    }
+
+
+def _week_projections(con: sqlite3.Connection, season: int, week: int) -> dict[str, float]:
+    """{player_id: projected points}, from the database, or straight from Sleeper
+    if the weekly job hasn't saved this week yet."""
+    stored = dict(con.execute(
+        "SELECT player_id, projected_pts FROM player_projections WHERE season=? AND week=?", (season, week)
+    ))
+    return stored or {
+        p["player_id"]: p["projected_pts"] for p in fetch_week_projections(season, week, DEFAULT_SCORING)
+    }
+
+
+def _pairs(matchups: list[dict]) -> list[list[dict]]:
+    """Sleeper's flat matchup list grouped into head-to-head pairs."""
+    grouped: dict[int, list[dict]] = {}
+    for m in matchups:
+        if m.get("matchup_id") is not None:
+            grouped.setdefault(m["matchup_id"], []).append(m)
+    return [g for g in grouped.values() if len(g) == 2]
+
+
+def _add_result(record: dict, pts: float, opp_pts: float) -> None:
+    """Add one finished (or assumed) game to a team's record."""
+    record["wins"] += 1 if pts > opp_pts else 0.5 if pts == opp_pts else 0
+    record["losses"] += 1 if pts < opp_pts else 0.5 if pts == opp_pts else 0
+    record["points_for"] += pts
+    record["scores"].append(pts)
+
+
 def get_playoff_scenarios(con: sqlite3.Connection, league_id: str, season: int, pws: int) -> dict:
     """Scenarios for the final regular-season week, using live scores.
 
-    Not ready (with a message) until the week before it is final in the database.
+    If the week before it isn't final in the database yet, that week is read
+    live too: unfinished games are assumed to end on projection, and are listed
+    in `assumed`. Not ready (with a message) before that week kicks off.
     """
     week = pws - 1
+    not_ready = {
+        "season": season, "week": week, "ready": False, "teams": [],
+        "message": f"Playoff scenarios open once week {week - 1} kicks off.",
+    }
     scored = con.execute("SELECT last_scored_leg FROM leagues WHERE league_id=?", (league_id,)).fetchone()
-    if min(scored[0] or 0, last_completed_week(con, league_id)) < week - 1:
-        return {
-            "season": season, "week": week, "ready": False, "teams": [],
-            "message": f"Playoff scenarios open once week {week - 1} is final (updated Tuesday).",
-        }
+    in_db = min(scored[0] or 0, last_completed_week(con, league_id), week - 1)
+    if in_db < week - 2:
+        return not_ready
 
     owners = {
         r[0]: r[1] for r in con.execute(
@@ -282,44 +333,47 @@ def get_playoff_scenarios(con: sqlite3.Connection, league_id: str, season: int, 
         """SELECT m1.roster_id, m1.points, m2.points FROM matchups m1
            JOIN matchups m2 ON m2.league_id = m1.league_id AND m2.week = m1.week
             AND m2.matchup_id = m1.matchup_id AND m2.roster_id != m1.roster_id
-           WHERE m1.league_id=? AND m1.week<?""",
-        (league_id, week),
+           WHERE m1.league_id=? AND m1.week<=?""",
+        (league_id, in_db),
     ):
-        r = record[rid]
-        r["wins"] += 1 if pts > opp_pts else 0.5 if pts == opp_pts else 0
-        r["losses"] += 1 if pts < opp_pts else 0.5 if pts == opp_pts else 0
-        r["points_for"] += pts
-        r["scores"].append(pts)
+        _add_result(record[rid], pts, opp_pts)
+    average = {rid: float(np.mean(r["scores"] or [120.0])) for rid, r in record.items()}
+    nfl_team = dict(con.execute("SELECT player_id, team FROM players"))
+
+    assumed = []
+    if in_db < week - 1:
+        matchups, game_left = fetch_live_week(league_id, season, week - 1)
+        if not any(m.get("points") for m in matchups):
+            return not_ready
+        proj = _week_projections(con, season, week - 1)
+        for pair in _pairs(matchups):
+            sides = [
+                (m["roster_id"], _lineup(m, game_left, nfl_team, proj, average[m["roster_id"]]))
+                for m in pair
+            ]
+            finals = [s["week_points"] + s["remaining"] for _, s in sides]
+            for i, (rid, _) in enumerate(sides):
+                _add_result(record[rid], finals[i], finals[1 - i])
+            if any(s["playing"] for _, s in sides):
+                w = 0 if finals[0] >= finals[1] else 1
+                (win_id, win), (lose_id, lose) = sides[w], sides[1 - w]
+                assumed.append(
+                    f"{owners[win_id]} beats {owners[lose_id]}, {finals[w]:.1f} to {finals[1 - w]:.1f} "
+                    f"(now {win['week_points']:.2f} to {lose['week_points']:.2f})"
+                )
 
     matchups, game_left = fetch_live_week(league_id, season, week)
-    nfl_team = dict(con.execute("SELECT player_id, team FROM players"))
-    proj = dict(con.execute(
-        "SELECT player_id, projected_pts FROM player_projections WHERE season=? AND week=?", (season, week)
-    ))
-
-    teams, index, pairs = [], {}, {}
-    for m in matchups:
-        rid = m["roster_id"]
-        if rid not in owners or m.get("matchup_id") is None:
-            continue
-        starters = m.get("starters") or []
-        left = [game_left.get(nfl_team.get(p), 0.0) for p in starters]
-        index[rid] = len(teams)
-        pairs.setdefault(m["matchup_id"], []).append(len(teams))
-        r = record[rid]
-        total = sum(proj.get(p, 0.0) for p in starters)
-        remaining = sum(proj.get(p, 0.0) * f for p, f in zip(starters, left))
-        if not total and left:  # projections not saved yet: use the season average
-            total = float(np.mean(r["scores"] or [120.0]))
-            remaining = total * float(np.mean(left))
-        teams.append({
-            "owner": owners[rid], "wins": r["wins"], "losses": r["losses"], "points_for": r["points_for"],
-            "week_points": float(m.get("points") or 0.0),
-            "remaining": remaining,
-            "projected_total": total,
-            "playing": any(left),
-        })
-    games = [tuple(p) for p in pairs.values() if len(p) == 2]
+    proj = _week_projections(con, season, week)
+    teams, games = [], []
+    for pair in _pairs(matchups):
+        games.append((len(teams), len(teams) + 1))
+        for m in pair:
+            rid = m["roster_id"]
+            r = record[rid]
+            teams.append({
+                "owner": owners[rid], "wins": r["wins"], "losses": r["losses"], "points_for": r["points_for"],
+                **_lineup(m, game_left, nfl_team, proj, average[rid]),
+            })
 
     # A points margin bigger than the league's best week ever is treated as impossible
     ceiling = con.execute("SELECT MAX(points) FROM matchups").fetchone()[0] or 250.0
@@ -327,6 +381,7 @@ def get_playoff_scenarios(con: sqlite3.Connection, league_id: str, season: int, 
 
     return {
         "season": season, "week": week, "ready": True,
+        "assumed": assumed,  # unfinished games from the week before, if any
         "final": not any(t["playing"] for t in teams),
         "started": any(t["week_points"] > 0 for t in teams),
         "updated": datetime.now(timezone.utc).isoformat(),

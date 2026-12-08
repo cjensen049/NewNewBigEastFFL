@@ -145,6 +145,14 @@ export default function PlayoffScenarios() {
         {data.final ? 'All games are final.' : `Scores refresh every minute — last update ${new Date(data.updated).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.`}
       </p>
 
+      {data.assumed.length > 0 && (
+        <div className="fs-body" style={{ ...panel, borderColor: 'var(--gold)', padding: '12px 16px', color: 'var(--text-muted)' }}>
+          <strong style={{ color: 'var(--gold)' }}>Provisional: week {data.week - 1} isn't finished.</strong>{' '}
+          Records and points below assume these results:
+          {data.assumed.map(a => <div key={a}>{a}</div>)}
+        </div>
+      )}
+
       <div style={panel}>
         <div style={panelHeader}>{data.final ? 'Final seeds' : 'Most likely seeds'}</div>
         <div style={{ overflowX: 'auto' }}>

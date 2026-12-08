@@ -1,5 +1,8 @@
 """Tests for final-week playoff scenarios."""
 
+import sqlite3
+
+from fantasy_analyzer.analysis import playoff_scenarios
 from fantasy_analyzer.analysis.playoff_scenarios import build_scenarios, seed_order
 
 
@@ -52,3 +55,37 @@ def test_finished_week_is_settled():
     assert all(len(r["seeds"]) == 1 for r in rows)
     assert next(r for r in rows if r["owner"] == "D")["wins"] == 8
     assert all(max(r["odds"]) == 1 for r in rows)
+
+
+def test_unfinished_previous_week_is_read_live_and_listed(monkeypatch):
+    con = sqlite3.connect(":memory:")
+    con.executescript("""
+        CREATE TABLE leagues (league_id TEXT, last_scored_leg INT);
+        CREATE TABLE owners (user_id TEXT, canonical_name TEXT);
+        CREATE TABLE league_owners (league_id TEXT, user_id TEXT, roster_id INT);
+        CREATE TABLE matchups (league_id TEXT, week INT, matchup_id INT, roster_id INT, points REAL, is_playoff INT);
+        CREATE TABLE players (player_id TEXT, team TEXT);
+        CREATE TABLE player_projections (season INT, week INT, player_id TEXT, projected_pts REAL);
+        INSERT INTO leagues VALUES ('L', 1);
+        INSERT INTO owners VALUES ('u1', 'A'), ('u2', 'B');
+        INSERT INTO league_owners VALUES ('L', 'u1', 1), ('L', 'u2', 2);
+        INSERT INTO matchups VALUES ('L', 1, 1, 1, 100, 0), ('L', 1, 1, 2, 90, 0);
+        INSERT INTO players VALUES ('p1', 'DAL'), ('p2', 'SEA');
+        INSERT INTO player_projections VALUES (2026, 2, 'p1', 20), (2026, 2, 'p2', 10),
+                                              (2026, 3, 'p1', 20), (2026, 3, 'p2', 10);
+    """)
+
+    def live(league_id, season, week):
+        in_progress = week == 2
+        points = (50.0, 70.0) if in_progress else (0.0, 0.0)
+        rows = [{"roster_id": i, "matchup_id": 1, "points": points[i - 1], "starters": [f"p{i}"]} for i in (1, 2)]
+        return rows, {"DAL": 0.5 if in_progress else 1.0, "SEA": 0.0 if in_progress else 1.0}
+
+    monkeypatch.setattr(playoff_scenarios, "fetch_live_week", live)
+    result = playoff_scenarios.get_playoff_scenarios(con, "L", 2026, pws=4)
+
+    # A has half a game left: 50 + 10 projected, still short of B's 70
+    assert result["assumed"] == ["B beats A, 70.0 to 60.0 (now 70.00 to 50.00)"]
+    teams = {t["owner"]: t for t in result["teams"]}
+    assert (teams["A"]["wins"], teams["A"]["points_for"]) == (1.0, 160.0)
+    assert (teams["B"]["wins"], teams["B"]["points_for"]) == (1.0, 160.0)
