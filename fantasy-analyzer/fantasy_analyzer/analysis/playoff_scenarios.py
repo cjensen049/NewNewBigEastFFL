@@ -30,6 +30,19 @@ _MATCHUPS_URL = "https://api.sleeper.app/v1/league/{league_id}/matchups/{week}"
 _SCORES_URL = "https://api.sleeper.app/scores/nfl/regular/{season}/{week}"
 
 
+def is_spotlight_week(con: sqlite3.Connection) -> bool:
+    """Whether to promote Playoff Scenarios (homepage banner, sidebar shading):
+    from the end of week 10 until the final regular-season week is done."""
+    row = con.execute(
+        "SELECT league_id, playoff_week_start, last_scored_leg FROM leagues ORDER BY season DESC LIMIT 1"
+    ).fetchone()
+    if not row:
+        return False
+    league_id, pws, scored = row
+    done = min(scored or 0, last_completed_week(con, league_id))
+    return 10 <= done < pws - 1
+
+
 def seed_order(wins: list[float], pts: list[float]) -> list[int]:
     """Team indexes in seed order (seed 1 first), playoff teams only."""
     order = sorted(range(len(wins)), key=lambda i: (-wins[i], -pts[i]))

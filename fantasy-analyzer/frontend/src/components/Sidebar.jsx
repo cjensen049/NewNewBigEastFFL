@@ -14,11 +14,11 @@
  */
 import { useEffect, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
-import NewBadge, { IS_NEW } from './NewBadge'
+import NewBadge, { usePlayoffSpotlight } from './NewBadge'
 
 const LEAGUE_SUBS = [
   { tab: 'inseason',  label: 'In-Season',      emoji: '📅' },
-  { tab: 'scenarios', label: 'Playoff Scenarios', emoji: '🔮', highlight: IS_NEW },
+  { tab: 'scenarios', label: 'Playoff Scenarios', emoji: '🔮' },
   {
     tab: 'rankings', label: 'Power Rankings', emoji: '🏆',
     views: [
@@ -116,6 +116,8 @@ function SidebarLeafOrBranch({ emoji, label, href, isActive, subItems, onNavClic
 
 function SidebarContent({ onNavClick, isMobile }) {
   const location = useLocation()
+  const spotlight = usePlayoffSpotlight()
+  const leagueSubs = LEAGUE_SUBS.map(sub => ({ ...sub, highlight: spotlight && sub.tab === 'scenarios' }))
   const searchParams = new URLSearchParams(location.search)
 
   const isLeague = location.pathname.startsWith('/league')
@@ -132,9 +134,9 @@ function SidebarContent({ onNavClick, isMobile }) {
   // Desktop keeps its original simple behavior: League subs auto-show when
   // on /league, no toggle buttons. A highlighted (new) sub shows everywhere.
   // Mobile gets the full expandable tree.
-  const desktopLeagueSubs = LEAGUE_SUBS.filter(sub => isLeague || sub.highlight)
+  const desktopLeagueSubs = leagueSubs.filter(sub => isLeague || sub.highlight)
 
-  const leagueSubItems = LEAGUE_SUBS.map(sub => sub.views
+  const leagueSubItems = leagueSubs.map(sub => sub.views
     ? {
         emoji: sub.emoji, label: sub.label,
         isActive: isLeague && activeLeagueTab === sub.tab,
@@ -190,7 +192,7 @@ function SidebarContent({ onNavClick, isMobile }) {
         </NavLink>
 
         {isMobile ? (
-          <ExpandableNavItem emoji="🏆" label={<>League <NewBadge /></>} isActive={isLeague} subItems={leagueSubItems} onNavClick={onNavClick} />
+          <ExpandableNavItem emoji="🏆" label={spotlight ? <>League <NewBadge /></> : 'League'} isActive={isLeague} subItems={leagueSubItems} onNavClick={onNavClick} />
         ) : (
           <div>
             <NavLink to="/league" onClick={onNavClick} className={({ isActive }) => `sidebar-nav-item${isActive ? ' active' : ''}`}>

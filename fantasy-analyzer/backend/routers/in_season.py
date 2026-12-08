@@ -20,7 +20,7 @@ from fantasy_analyzer.analysis.history import (
     get_rtb_history,
     get_standings_snapshot,
 )
-from fantasy_analyzer.analysis.playoff_scenarios import get_playoff_scenarios
+from fantasy_analyzer.analysis.playoff_scenarios import get_playoff_scenarios, is_spotlight_week
 from fantasy_analyzer.analysis.power_rankings import compute_power_rankings
 from fantasy_analyzer.analysis.dynasty_rankings import (
     compute_dynasty_rankings,
@@ -272,6 +272,12 @@ def playoff_scenarios(season: int, con: sqlite3.Connection = Depends(get_db)) ->
         )
     _scenario_cache[season] = (time.monotonic(), result)
     return result
+
+
+@router.get("/playoff-spotlight")
+def playoff_spotlight(con: sqlite3.Connection = Depends(get_db)) -> dict:
+    """Whether the homepage and sidebar should promote Playoff Scenarios right now."""
+    return {"show": is_spotlight_week(con)}
 
 
 @router.get("/rtb/{season}")

@@ -103,3 +103,19 @@ def test_game_fraction_left():
     assert playoff_scenarios.game_fraction_left({"status": "pre_game"}) == 1.0
     overtime = {"status": "in_game", "metadata": {"quarter_num": 5, "time_remaining": "04:00"}}
     assert playoff_scenarios.game_fraction_left(overtime) == 0.02
+
+
+def test_spotlight_runs_from_after_week_10_to_the_end_of_week_14():
+    con = sqlite3.connect(":memory:")
+    con.executescript("""
+        CREATE TABLE leagues (league_id TEXT, season INT, playoff_week_start INT, last_scored_leg INT);
+        CREATE TABLE matchups (league_id TEXT, week INT, points REAL, is_playoff INT);
+        INSERT INTO leagues VALUES ('L', 2027, 15, 0);
+    """)
+    shown = []
+    for week in range(1, 15):
+        con.execute("INSERT INTO matchups VALUES ('L', ?, 100, 0)", (week,))
+        con.execute("UPDATE leagues SET last_scored_leg = ?", (week,))
+        if playoff_scenarios.is_spotlight_week(con):
+            shown.append(week)
+    assert shown == [10, 11, 12, 13]  # last completed week

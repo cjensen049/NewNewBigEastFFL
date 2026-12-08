@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import LoadingSpinner from '../components/LoadingSpinner'
 import DataTable from '../components/DataTable'
-import NewBadge, { IS_NEW } from '../components/NewBadge'
+import NewBadge, { usePlayoffSpotlight } from '../components/NewBadge'
 
 // ─── Shared helpers ───────────────────────────────────────────────────────────
 
@@ -603,11 +603,12 @@ function ThisSeasonSection() {
 // ─── Page root ────────────────────────────────────────────────────────────────
 
 export default function Home() {
+  const spotlight = usePlayoffSpotlight()
   return (
     <div>
       <Hero />
       <div style={CONTAINER}>
-        {IS_NEW && (
+        {spotlight && (
           <Link to="/league?tab=scenarios" style={{ display: 'flex', alignItems: 'center', gap: '12px', marginTop: '24px', padding: '14px 16px', background: 'rgba(227,179,65,0.1)', border: '1px solid var(--gold)', borderRadius: '10px', textDecoration: 'none' }}>
             <span style={{ fontSize: '26px' }}>🔮</span>
             <span style={{ flex: 1 }}>

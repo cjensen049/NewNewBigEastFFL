@@ -1,13 +1,18 @@
 /**
- * NewBadge.jsx — small gold "NEW" pill for a recently added feature.
- *
- * Playoff Scenarios is the only one right now. The badge and the highlight that
- * goes with it switch themselves off after the 2026 season.
+ * NewBadge.jsx — gold "NEW" pill, plus the switch for when Playoff Scenarios
+ * is promoted. The backend turns it on after week 10 and off after week 14.
  */
-export const IS_NEW = new Date() < new Date('2027-01-15')
+import { useQuery } from '@tanstack/react-query'
+
+export function usePlayoffSpotlight() {
+  const { data } = useQuery({
+    queryKey: ['playoff-spotlight'],
+    queryFn: () => fetch('/api/in-season/playoff-spotlight').then(r => r.json()),
+  })
+  return Boolean(data?.show)
+}
 
 export default function NewBadge() {
-  if (!IS_NEW) return null
   return (
     <span style={{ background: 'var(--gold)', color: 'var(--bg-page)', borderRadius: '4px', padding: '1px 6px', fontSize: '10px', fontWeight: 700, letterSpacing: '1px', verticalAlign: 'middle' }}>
       NEW
