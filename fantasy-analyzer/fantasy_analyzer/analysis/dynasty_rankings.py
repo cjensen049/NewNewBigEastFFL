@@ -582,6 +582,29 @@ def snapshot_dynasty_rankings(
     con.commit()
 
 
+def add_rank_movement(con: sqlite3.Connection, source: str, result: dict) -> dict:
+    """Add each row's `trend` (places moved, positive = up) since the previous
+    update: the latest snapshot for this source dated BEFORE the rankings shown,
+    so a snapshot taken from the same day's data isn't compared with itself.
+
+    Not limited to one season, so the first update of a year compares with the
+    last one of the year before. `compared_to` is None when there's nothing
+    earlier.
+    """
+    prev = con.execute(
+        """SELECT checkpoint, season, data_date, rows_json FROM dynasty_rankings_snapshots
+           WHERE source = ? AND data_date < ? ORDER BY data_date DESC LIMIT 1""",
+        (source, result.get("data_date")),
+    ).fetchone()
+    if not prev:
+        return {**result, "compared_to": None}
+    checkpoint, season, data_date, rows_json = prev
+    before = {r["owner"]: r["rank"] for r in json.loads(rows_json)}
+    rows = [{**r, "trend": before.get(r["owner"], r["rank"]) - r["rank"]} for r in result["rows"]]
+    label = f"{CHECKPOINT_LABELS.get(checkpoint, checkpoint)} {season}"
+    return {**result, "rows": rows, "compared_to": {"label": label, "data_date": data_date}}
+
+
 def get_dynasty_rankings_checkpoints(con: sqlite3.Connection, league_id: str, season: int) -> list[dict]:
     """Return available checkpoints for this league/season, in CHECKPOINTS order."""
     rows = con.execute(

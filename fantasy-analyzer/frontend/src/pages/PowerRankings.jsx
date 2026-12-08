@@ -88,7 +88,8 @@ function PanelHeader({ currentWeek, phaseKey, phaseLabel, weights, isFallback, d
 
 // ─── Trend indicator ──────────────────────────────────────────────────────────
 
-function Trend({ value, isFirstWeek }) {
+// Also used by DynastyRankings.jsx
+export function Trend({ value, isFirstWeek }) {
   if (isFirstWeek || value === 0) {
     return <span style={{ color: 'var(--text-faint)', fontSize: '11px' }}>—</span>
   }

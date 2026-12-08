@@ -23,6 +23,7 @@ from fantasy_analyzer.analysis.history import (
 from fantasy_analyzer.analysis.playoff_scenarios import get_playoff_scenarios, is_spotlight_week
 from fantasy_analyzer.analysis.power_rankings import compute_power_rankings
 from fantasy_analyzer.analysis.dynasty_rankings import (
+    add_rank_movement,
     compute_dynasty_rankings,
     compute_dynasty_rankings_overall,
     get_available_dynasty_sources,
@@ -209,6 +210,7 @@ def dynasty_rankings(
         result = compute_dynasty_rankings_overall(con, league_id, season)
     else:
         result = compute_dynasty_rankings(con, league_id, season, source)
+    result = add_rank_movement(con, source, result)
 
     return {
         **result, "source": source, "checkpoint": checkpoint,

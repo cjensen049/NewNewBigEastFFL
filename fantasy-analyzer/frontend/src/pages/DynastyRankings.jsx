@@ -34,6 +34,7 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import LoadingSpinner from '../components/LoadingSpinner'
+import { Trend } from './PowerRankings'
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -251,6 +252,7 @@ export default function DynastyRankings({ season }) {
   const availableSources    = data?.available_sources ?? []
   const availableCheckpoints = data?.available_checkpoints ?? []
   const isOverall            = source === 'overall'
+  const comparedTo           = data?.compared_to ?? null
 
   const sortedRows = [...rows].sort((a, b) => {
     const cmp = sortKey === 'owner'
@@ -362,6 +364,7 @@ export default function DynastyRankings({ season }) {
           <thead>
             <tr>
               <TH width="40px">#</TH>
+              <SortableTH sortKeyName="trend" activeSortKey={sortKey} sortDir={sortDir} onSort={handleSort} width="70px" title="Places moved since the previous update">Trend</SortableTH>
               <SortableTH sortKeyName="owner" activeSortKey={sortKey} sortDir={sortDir} onSort={handleSort}>Owner</SortableTH>
               <SortableTH sortKeyName="composite" activeSortKey={sortKey} sortDir={sortDir} onSort={handleSort} align="right" title="Composite dynasty z-score — 0 is league average">Score</SortableTH>
               <SortableTH sortKeyName="roster_score" activeSortKey={sortKey} sortDir={sortDir} onSort={handleSort} title={isOverall
@@ -388,6 +391,11 @@ export default function DynastyRankings({ season }) {
                     </div>
                   </td>
 
+                  {/* Movement since the previous update */}
+                  <td style={{ padding: '10px 12px', textAlign: 'center' }}>
+                    <Trend value={r.trend ?? 0} />
+                  </td>
+
                   {/* Owner */}
                   <td style={{ padding: '10px 12px', fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap' }}>
                     {r.owner}
@@ -412,6 +420,12 @@ export default function DynastyRankings({ season }) {
           </tbody>
         </table>
       </div>
+
+      <p style={{ fontSize: '11px', color: 'var(--text-faint)', margin: 0, padding: '8px 14px', borderTop: '1px solid var(--border)' }}>
+        {comparedTo
+          ? `Trend: places moved since the ${comparedTo.label} update (${comparedTo.data_date}).`
+          : 'Trend: no earlier update to compare with.'}
+      </p>
 
       <FormulaFooter source={source} />
       <ReadingGuide />

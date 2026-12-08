@@ -1,5 +1,6 @@
 """Tests for analysis/dynasty_rankings.py — multi-source dynasty composite."""
 
+import json
 import sqlite3
 import pytest
 
@@ -13,6 +14,7 @@ from fantasy_analyzer.analysis.dynasty_rankings import (
     compute_dynasty_rankings_overall,
     get_available_dynasty_sources,
     get_dynasty_rankings_checkpoints,
+    add_rank_movement,
     get_dynasty_rankings_snapshot,
     snapshot_dynasty_rankings,
     sources_missing_picks,
@@ -346,3 +348,24 @@ def test_sources_missing_picks(db):
         "VALUES ('fantasycalc', 2027, 1, 'mid', 3000, 'now')"
     )
     assert sources_missing_picks(db) == []
+
+
+def test_rank_movement_compares_with_the_previous_dated_update(db):
+    def snapshot(checkpoint, date, owners):
+        rows = [{"owner": o, "rank": i} for i, o in enumerate(owners, 1)]
+        db.execute(
+            "INSERT INTO dynasty_rankings_snapshots "
+            "(league_id, season, checkpoint, source, data_date, rows_json, created_at) "
+            "VALUES ('L1', 2026, ?, 'overall', ?, ?, 'now')",
+            (checkpoint, date, json.dumps(rows)),
+        )
+
+    snapshot("week1", "2026-09-23", ["A", "B", "C"])
+    snapshot("trade_deadline", "2026-12-08", ["C", "A", "B"])
+    live = {"data_date": "2026-12-08", "rows": [{"owner": o, "rank": i} for i, o in enumerate("CAB", 1)]}
+
+    moved = add_rank_movement(db, "overall", live)
+    # Same-day snapshot is skipped: movement is against Week 1
+    assert moved["compared_to"] == {"label": "Week 1 2026", "data_date": "2026-09-23"}
+    assert {r["owner"]: r["trend"] for r in moved["rows"]} == {"C": 2, "A": -1, "B": -1}
+    assert add_rank_movement(db, "ktc", live)["compared_to"] is None
