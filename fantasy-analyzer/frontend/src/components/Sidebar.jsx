@@ -132,9 +132,8 @@ function SidebarContent({ onNavClick, isMobile }) {
   const activeOwnerTab = searchParams.get('tab') || 'summary'
 
   // Desktop keeps its original simple behavior: League subs auto-show when
-  // on /league, no toggle buttons. A highlighted (new) sub shows everywhere.
-  // Mobile gets the full expandable tree.
-  const desktopLeagueSubs = leagueSubs.filter(sub => isLeague || sub.highlight)
+  // on /league, no toggle buttons. Mobile gets the full expandable tree.
+  const showLeagueSubsDesktop = isLeague
 
   const leagueSubItems = leagueSubs.map(sub => sub.views
     ? {
@@ -199,18 +198,22 @@ function SidebarContent({ onNavClick, isMobile }) {
               <span>🏆</span>
               <span>League</span>
             </NavLink>
-            {desktopLeagueSubs.map(sub => (
-              <Link
-                key={sub.tab}
-                to={`/league?tab=${sub.tab}`}
-                onClick={onNavClick}
-                className={`sidebar-sub-item${isLeague && activeLeagueTab === sub.tab ? ' active' : ''}${sub.highlight ? ' sidebar-highlight' : ''}`}
-              >
-                <span>{sub.emoji}</span>
-                <span>{sub.label}</span>
-                {sub.highlight && <NewBadge />}
-              </Link>
-            ))}
+            {showLeagueSubsDesktop && (
+              <div>
+                {leagueSubs.map(sub => (
+                  <Link
+                    key={sub.tab}
+                    to={`/league?tab=${sub.tab}`}
+                    onClick={onNavClick}
+                    className={`sidebar-sub-item${activeLeagueTab === sub.tab ? ' active' : ''}${sub.highlight ? ' sidebar-highlight' : ''}`}
+                  >
+                    <span>{sub.emoji}</span>
+                    <span>{sub.label}</span>
+                    {sub.highlight && <NewBadge />}
+                  </Link>
+                ))}
+              </div>
+            )}
           </div>
         )}
 
