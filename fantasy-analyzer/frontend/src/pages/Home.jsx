@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import LoadingSpinner from '../components/LoadingSpinner'
 import DataTable from '../components/DataTable'
+import NewBadge, { IS_NEW } from '../components/NewBadge'
 
 // ─── Shared helpers ───────────────────────────────────────────────────────────
 
@@ -606,6 +607,18 @@ export default function Home() {
     <div>
       <Hero />
       <div style={CONTAINER}>
+        {IS_NEW && (
+          <Link to="/league?tab=scenarios" style={{ display: 'flex', alignItems: 'center', gap: '12px', marginTop: '24px', padding: '14px 16px', background: 'rgba(227,179,65,0.1)', border: '1px solid var(--gold)', borderRadius: '10px', textDecoration: 'none' }}>
+            <span style={{ fontSize: '26px' }}>🔮</span>
+            <span style={{ flex: 1 }}>
+              <span className="fs-card-title" style={{ display: 'block', fontWeight: 600, color: 'var(--text-primary)' }}>
+                Playoff Scenarios <NewBadge />
+              </span>
+              <span className="fs-body" style={{ color: 'var(--text-muted)' }}>Most likely seeds and what every team needs, with live scores.</span>
+            </span>
+            <span style={{ color: 'var(--gold)', fontSize: '20px' }}>→</span>
+          </Link>
+        )}
         <ExploreSection />
         <ThisWeekSection />
         <ThisSeasonSection />

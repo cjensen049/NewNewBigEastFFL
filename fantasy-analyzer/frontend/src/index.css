@@ -235,6 +235,15 @@ body {
   border-left-color: var(--brand-red);
   color: var(--text-primary);
 }
+/* Shading for a newly added page */
+.sidebar-sub-item.sidebar-highlight {
+  background: rgba(227, 179, 65, 0.14);
+  color: var(--text-primary);
+  padding-right: 8px;
+}
+.sidebar-sub-item.sidebar-highlight:not(.active) {
+  border-left-color: var(--gold);
+}
 
 .sidebar-sub-sub-item {
   display: flex;

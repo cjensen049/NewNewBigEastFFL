@@ -14,10 +14,11 @@
  */
 import { useEffect, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
+import NewBadge, { IS_NEW } from './NewBadge'
 
 const LEAGUE_SUBS = [
   { tab: 'inseason',  label: 'In-Season',      emoji: '📅' },
-  { tab: 'scenarios', label: 'Playoff Scenarios', emoji: '🔮' },
+  { tab: 'scenarios', label: 'Playoff Scenarios', emoji: '🔮', highlight: IS_NEW },
   {
     tab: 'rankings', label: 'Power Rankings', emoji: '🏆',
     views: [
@@ -99,15 +100,16 @@ function ExpandableNavItem({ emoji, label, isActive, subItems, onNavClick, depth
   )
 }
 
-function SidebarLeafOrBranch({ emoji, label, href, isActive, subItems, onNavClick, depth }) {
+function SidebarLeafOrBranch({ emoji, label, href, isActive, subItems, onNavClick, depth, highlight }) {
   if (subItems) {
     return <ExpandableNavItem emoji={emoji} label={label} isActive={isActive} subItems={subItems} onNavClick={onNavClick} depth={depth} />
   }
   const className = depth <= 1 ? 'sidebar-sub-item' : 'sidebar-sub-sub-item'
   return (
-    <Link to={href} onClick={onNavClick} className={`${className}${isActive ? ' active' : ''}`}>
+    <Link to={href} onClick={onNavClick} className={`${className}${isActive ? ' active' : ''}${highlight ? ' sidebar-highlight' : ''}`}>
       {emoji && <span>{emoji}</span>}
       <span>{label}</span>
+      {highlight && <NewBadge />}
     </Link>
   )
 }
@@ -128,8 +130,9 @@ function SidebarContent({ onNavClick, isMobile }) {
   const activeOwnerTab = searchParams.get('tab') || 'summary'
 
   // Desktop keeps its original simple behavior: League subs auto-show when
-  // on /league, no toggle buttons. Mobile gets the full expandable tree.
-  const showLeagueSubsDesktop = isLeague
+  // on /league, no toggle buttons. A highlighted (new) sub shows everywhere.
+  // Mobile gets the full expandable tree.
+  const desktopLeagueSubs = LEAGUE_SUBS.filter(sub => isLeague || sub.highlight)
 
   const leagueSubItems = LEAGUE_SUBS.map(sub => sub.views
     ? {
@@ -145,6 +148,7 @@ function SidebarContent({ onNavClick, isMobile }) {
         emoji: sub.emoji, label: sub.label,
         href: `/league?tab=${sub.tab}`,
         isActive: isLeague && activeLeagueTab === sub.tab,
+        highlight: sub.highlight,
       }
   )
 
@@ -186,28 +190,25 @@ function SidebarContent({ onNavClick, isMobile }) {
         </NavLink>
 
         {isMobile ? (
-          <ExpandableNavItem emoji="🏆" label="League" isActive={isLeague} subItems={leagueSubItems} onNavClick={onNavClick} />
+          <ExpandableNavItem emoji="🏆" label={<>League <NewBadge /></>} isActive={isLeague} subItems={leagueSubItems} onNavClick={onNavClick} />
         ) : (
           <div>
             <NavLink to="/league" onClick={onNavClick} className={({ isActive }) => `sidebar-nav-item${isActive ? ' active' : ''}`}>
               <span>🏆</span>
               <span>League</span>
             </NavLink>
-            {showLeagueSubsDesktop && (
-              <div>
-                {LEAGUE_SUBS.map(sub => (
-                  <Link
-                    key={sub.tab}
-                    to={`/league?tab=${sub.tab}`}
-                    onClick={onNavClick}
-                    className={`sidebar-sub-item${activeLeagueTab === sub.tab ? ' active' : ''}`}
-                  >
-                    <span>{sub.emoji}</span>
-                    <span>{sub.label}</span>
-                  </Link>
-                ))}
-              </div>
-            )}
+            {desktopLeagueSubs.map(sub => (
+              <Link
+                key={sub.tab}
+                to={`/league?tab=${sub.tab}`}
+                onClick={onNavClick}
+                className={`sidebar-sub-item${isLeague && activeLeagueTab === sub.tab ? ' active' : ''}${sub.highlight ? ' sidebar-highlight' : ''}`}
+              >
+                <span>{sub.emoji}</span>
+                <span>{sub.label}</span>
+                {sub.highlight && <NewBadge />}
+              </Link>
+            ))}
           </div>
         )}
 
