@@ -32,7 +32,8 @@ _SCORES_URL = "https://api.sleeper.app/scores/nfl/regular/{season}/{week}"
 
 def is_spotlight_week(con: sqlite3.Connection) -> bool:
     """Whether to promote Playoff Scenarios (homepage banner, sidebar shading):
-    from the end of week 10 until the final regular-season week is done."""
+    from the week before the final one (when the page opens) until the final
+    regular-season week is done."""
     row = con.execute(
         "SELECT league_id, playoff_week_start, last_scored_leg FROM leagues ORDER BY season DESC LIMIT 1"
     ).fetchone()
@@ -40,7 +41,7 @@ def is_spotlight_week(con: sqlite3.Connection) -> bool:
         return False
     league_id, pws, scored = row
     done = min(scored or 0, last_completed_week(con, league_id))
-    return 10 <= done < pws - 1
+    return pws - 3 <= done < pws - 1
 
 
 def seed_order(wins: list[float], pts: list[float]) -> list[int]:
@@ -324,13 +325,14 @@ def get_playoff_scenarios(con: sqlite3.Connection, league_id: str, season: int, 
     """Scenarios for the final regular-season week, using live scores.
 
     If the week before it isn't final in the database yet, that week is read
-    live too: unfinished games are assumed to end on projection, and are listed
-    in `assumed`. Not ready (with a message) before that week kicks off.
+    live too: unfinished (or not yet started) games are assumed to end on
+    projection, and are listed in `assumed`. Not ready (with a message) until the
+    week before THAT one is final in the database.
     """
     week = pws - 1
     not_ready = {
         "season": season, "week": week, "ready": False, "teams": [],
-        "message": f"Playoff scenarios open once week {week - 1} kicks off.",
+        "message": f"Playoff scenarios open once week {week - 2} is final (updated Tuesday).",
     }
     scored = con.execute("SELECT last_scored_leg FROM leagues WHERE league_id=?", (league_id,)).fetchone()
     in_db = min(scored[0] or 0, last_completed_week(con, league_id), week - 1)
@@ -359,8 +361,6 @@ def get_playoff_scenarios(con: sqlite3.Connection, league_id: str, season: int, 
     assumed = []
     if in_db < week - 1:
         matchups, game_left = fetch_live_week(league_id, season, week - 1)
-        if not any(m.get("points") for m in matchups):
-            return not_ready
         proj = _week_projections(con, season, week - 1)
         for pair in _pairs(matchups):
             sides = [
@@ -373,10 +373,10 @@ def get_playoff_scenarios(con: sqlite3.Connection, league_id: str, season: int, 
             if any(s["playing"] for _, s in sides):
                 w = 0 if finals[0] >= finals[1] else 1
                 (win_id, win), (lose_id, lose) = sides[w], sides[1 - w]
-                assumed.append(
-                    f"{owners[win_id]} beats {owners[lose_id]}, {finals[w]:.1f} to {finals[1 - w]:.1f} "
-                    f"(now {win['week_points']:.2f} to {lose['week_points']:.2f})"
-                )
+                text = f"{owners[win_id]} beats {owners[lose_id]}, {finals[w]:.1f} to {finals[1 - w]:.1f}"
+                if win["week_points"] or lose["week_points"]:
+                    text += f" (now {win['week_points']:.2f} to {lose['week_points']:.2f})"
+                assumed.append(text)
 
     matchups, game_left = fetch_live_week(league_id, season, week)
     proj = _week_projections(con, season, week)

@@ -95,6 +95,13 @@ def test_unfinished_previous_week_is_read_live_and_listed(monkeypatch):
     assert (teams["A"]["wins"], teams["A"]["points_for"]) == (1.0, 160.0)
     assert (teams["B"]["wins"], teams["B"]["points_for"]) == (1.0, 160.0)
 
+    # Before that week kicks off, the page is already open on projections alone
+    monkeypatch.setattr(playoff_scenarios, "fetch_live_week", lambda *args: (
+        [{**m, "points": 0} for m in live(*args)[0]], {"DAL": 1.0, "SEA": 1.0},
+    ))
+    result = playoff_scenarios.get_playoff_scenarios(con, "L", 2026, pws=4)
+    assert result["ready"] and "A beats B, 20.0 to 10.0" in result["assumed"]
+
 
 def test_game_fraction_left():
     live = {"status": "in_game", "metadata": {"quarter_num": 2, "time_remaining": "07:30"}}
@@ -105,7 +112,7 @@ def test_game_fraction_left():
     assert playoff_scenarios.game_fraction_left(overtime) == 0.02
 
 
-def test_spotlight_runs_from_after_week_10_to_the_end_of_week_14():
+def test_spotlight_runs_from_week_13_to_the_end_of_week_14():
     con = sqlite3.connect(":memory:")
     con.executescript("""
         CREATE TABLE leagues (league_id TEXT, season INT, playoff_week_start INT, last_scored_leg INT);
@@ -118,4 +125,4 @@ def test_spotlight_runs_from_after_week_10_to_the_end_of_week_14():
         con.execute("UPDATE leagues SET last_scored_leg = ?", (week,))
         if playoff_scenarios.is_spotlight_week(con):
             shown.append(week)
-    assert shown == [10, 11, 12, 13]  # last completed week
+    assert shown == [12, 13]  # last completed week

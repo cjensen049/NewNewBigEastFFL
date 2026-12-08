@@ -1,6 +1,6 @@
 /**
  * NewBadge.jsx — gold "NEW" pill, plus the switch for when Playoff Scenarios
- * is promoted. The backend turns it on after week 10 and off after week 14.
+ * is promoted. The backend turns it on for week 13 and off after week 14.
  */
 import { useQuery } from '@tanstack/react-query'
 
