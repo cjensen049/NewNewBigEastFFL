@@ -8,8 +8,8 @@ combinations are simply enumerated. Points can't be enumerated, so each scenario
 assumes the current points order holds, and "swings" say how big a points margin
 would change it (one pair of teams at a time).
 
-Scores for the final week come live from Sleeper; ESPN's scoreboard says how much
-of each NFL game is left.
+Scores for the final week, and how much of each NFL game is left, come live from
+Sleeper.
 """
 
 from __future__ import annotations
@@ -27,8 +27,7 @@ _BY_RECORD = 4
 _SPOTS = 6
 _N_SIMS = 20_000
 _MATCHUPS_URL = "https://api.sleeper.app/v1/league/{league_id}/matchups/{week}"
-_SCOREBOARD_URL = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard"
-_TEAM_REMAP = {"WSH": "WAS"}
+_SCORES_URL = "https://api.sleeper.app/scores/nfl/regular/{season}/{week}"
 
 
 def seed_order(wins: list[float], pts: list[float]) -> list[int]:
@@ -227,34 +226,38 @@ def build_scenarios(
     return out
 
 
+def game_fraction_left(game: dict) -> float:
+    """Fraction of an NFL game still to be played, from a Sleeper scores record."""
+    if game.get("status") == "complete":
+        return 0.0
+    if game.get("status") == "pre_game":
+        return 1.0
+    meta = game.get("metadata") or {}
+    minutes, _, secs = str(meta.get("time_remaining") or "0:00").partition(":")
+    seconds = (4 - int(meta.get("quarter_num") or 1)) * 900 + int(minutes or 0) * 60 + int(secs or 0)
+    return min(max(seconds / 3600, 0.02), 1.0)  # never 0 while live (overtime)
+
+
 def fetch_live_week(league_id: str, season: int, week: int) -> tuple[list[dict], dict[str, float]]:
     """(Sleeper matchup rows, {nfl_team: fraction of its game still to be played}).
 
     Teams missing from the second dict aren't playing this week.
-    Raises httpx.HTTPError if either source is unreachable.
+    Raises httpx.HTTPError if Sleeper is unreachable.
     """
-    # verify=False: public read-only APIs (Windows SSL cert issue), same as sleeper.py
+    # verify=False: public read-only API (Windows SSL cert issue), same as sleeper.py
     with httpx.Client(transport=httpx.HTTPTransport(retries=3, verify=False), timeout=10.0) as client:
         matchups = client.get(_MATCHUPS_URL.format(league_id=league_id, week=week))
         matchups.raise_for_status()
-        board = client.get(_SCOREBOARD_URL, params={"week": week, "seasontype": 2, "year": season})
-        board.raise_for_status()
+        # Not ESPN: it answers 403 to our hosting provider
+        scores = client.get(_SCORES_URL.format(season=season, week=week))
+        scores.raise_for_status()
 
     left: dict[str, float] = {}
-    for event in board.json().get("events", []):
-        status = event.get("status") or {}
-        state = (status.get("type") or {}).get("state")
-        if state == "post":
-            frac = 0.0
-        elif state == "in":
-            seconds = (4 - (status.get("period") or 1)) * 900 + (status.get("clock") or 0)
-            frac = min(max(seconds / 3600, 0.02), 1.0)  # never 0 while live (overtime)
-        else:
-            frac = 1.0
-        for c in ((event.get("competitions") or [{}])[0]).get("competitors", []):
-            abbr = (c.get("team") or {}).get("abbreviation")
-            if abbr:
-                left[_TEAM_REMAP.get(abbr, abbr)] = frac
+    for game in scores.json() or []:
+        meta = game.get("metadata") or {}
+        for team in (meta.get("home_team"), meta.get("away_team")):
+            if team:
+                left[team] = game_fraction_left(game)
     return matchups.json() or [], left
 
 

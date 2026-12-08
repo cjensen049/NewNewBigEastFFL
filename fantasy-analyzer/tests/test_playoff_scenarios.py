@@ -94,3 +94,12 @@ def test_unfinished_previous_week_is_read_live_and_listed(monkeypatch):
     teams = {t["owner"]: t for t in result["teams"]}
     assert (teams["A"]["wins"], teams["A"]["points_for"]) == (1.0, 160.0)
     assert (teams["B"]["wins"], teams["B"]["points_for"]) == (1.0, 160.0)
+
+
+def test_game_fraction_left():
+    live = {"status": "in_game", "metadata": {"quarter_num": 2, "time_remaining": "07:30"}}
+    assert playoff_scenarios.game_fraction_left(live) == 0.625
+    assert playoff_scenarios.game_fraction_left({"status": "complete"}) == 0.0
+    assert playoff_scenarios.game_fraction_left({"status": "pre_game"}) == 1.0
+    overtime = {"status": "in_game", "metadata": {"quarter_num": 5, "time_remaining": "04:00"}}
+    assert playoff_scenarios.game_fraction_left(overtime) == 0.02
