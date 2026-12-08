@@ -269,6 +269,7 @@ def get_weekly_preview(con: sqlite3.Connection, league_id: str, season: int, pws
 
     return {
         "week": week,
+        "final_week": week == pws - 1,  # the homepage links to Playoff Scenarios
         "matchups": matchups,
         "matchup_of_the_week": matchup_of_the_week,
         "lowest_combined_matchup": lowest_combined_matchup,

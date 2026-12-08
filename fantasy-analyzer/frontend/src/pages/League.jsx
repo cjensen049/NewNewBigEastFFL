@@ -16,9 +16,11 @@ import Draft from './Draft'
 import Schedule from './Schedule'
 import PowerRankingsTab from './PowerRankingsTab'
 import VsProjection from './VsProjection'
+import PlayoffScenarios from './PlayoffScenarios'
 
 const TABS = [
   { id: 'inseason',  label: '📅 In-Season' },
+  { id: 'scenarios', label: '🔮 Playoff Scenarios' },
   { id: 'rankings',  label: '🏆 Power Rankings' },
   { id: 'projection', label: '🎯 Vs Projection' },
   { id: 'history',   label: '📊 History' },
@@ -60,6 +62,7 @@ export default function League() {
       {/* Page content */}
       <div style={{ padding: '24px clamp(12px, 3vw, 24px)' }}>
         <TabPanel id="inseason"  activeTab={tab}><InSeason         embedded /></TabPanel>
+        <TabPanel id="scenarios" activeTab={tab}><PlayoffScenarios /></TabPanel>
         <TabPanel id="rankings"  activeTab={tab}><PowerRankingsTab /></TabPanel>
         <TabPanel id="projection" activeTab={tab}><VsProjection /></TabPanel>
         <TabPanel id="history"   activeTab={tab}><History          embedded /></TabPanel>

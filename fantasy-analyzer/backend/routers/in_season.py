@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import sqlite3
+import time
 from collections import defaultdict
 
-from fastapi import APIRouter, Depends
+import httpx
+from fastapi import APIRouter, Depends, HTTPException
 
 from backend.routers.db import get_db
 from fantasy_analyzer.analysis.history import (
@@ -17,6 +19,7 @@ from fantasy_analyzer.analysis.history import (
     get_rtb_history,
     get_standings_snapshot,
 )
+from fantasy_analyzer.analysis.playoff_scenarios import get_playoff_scenarios
 from fantasy_analyzer.analysis.power_rankings import compute_power_rankings
 from fantasy_analyzer.analysis.dynasty_rankings import (
     compute_dynasty_rankings,
@@ -230,6 +233,33 @@ def power_rankings(season: int, con: sqlite3.Connection = Depends(get_db)) -> di
     if not row:
         return {"season": season, "current_week": 0, "rows": []}
     return compute_power_rankings(con, row[0], season, row[1])
+
+
+_scenario_cache: dict[int, tuple[float, dict]] = {}
+_SCENARIO_TTL_SECONDS = 60
+
+
+@router.get("/playoff-scenarios/{season}")
+def playoff_scenarios(season: int, con: sqlite3.Connection = Depends(get_db)) -> dict:
+    """Final-week playoff scenarios with live scores, cached for a minute so
+    page refreshes don't hammer Sleeper/ESPN. Serves the last good copy if
+    either is unreachable."""
+    cached = _scenario_cache.get(season)
+    if cached and time.monotonic() - cached[0] < _SCENARIO_TTL_SECONDS:
+        return cached[1]
+    row = con.execute(
+        "SELECT league_id, playoff_week_start FROM leagues WHERE season = ?", (season,)
+    ).fetchone()
+    if not row:
+        return {"season": season, "ready": False, "message": "No data for that season.", "teams": []}
+    try:
+        result = get_playoff_scenarios(con, row[0], season, row[1])
+    except httpx.HTTPError:
+        if cached:
+            return cached[1]
+        raise HTTPException(status_code=503, detail="Live scores are unavailable right now. Try again shortly.")
+    _scenario_cache[season] = (time.monotonic(), result)
+    return result
 
 
 @router.get("/rtb/{season}")

@@ -523,6 +523,12 @@ function WeeklyPreviewPanel({ season }) {
     <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: '10px', overflow: 'hidden' }}>
       <PanelHeader title="Week Preview" badge={`Wk ${preview.week}`} />
 
+      {preview.final_week && (
+        <Link to="/league?tab=scenarios" style={{ display: 'block', padding: '10px 16px', borderBottom: '1px solid var(--border)', color: 'var(--gold)', fontWeight: 600 }}>
+          🔮 Playoff scenarios — who needs what this week →
+        </Link>
+      )}
+
       <SuperlativeGrid>
         {preview.highest_projected && (
           <SuperlativeChip icon="🎆" label="Highest Projected" title="Highest projected team total this week"

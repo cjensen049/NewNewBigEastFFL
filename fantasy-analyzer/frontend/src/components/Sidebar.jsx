@@ -17,6 +17,7 @@ import { Link, NavLink, useLocation } from 'react-router-dom'
 
 const LEAGUE_SUBS = [
   { tab: 'inseason',  label: 'In-Season',      emoji: '📅' },
+  { tab: 'scenarios', label: 'Playoff Scenarios', emoji: '🔮' },
   {
     tab: 'rankings', label: 'Power Rankings', emoji: '🏆',
     views: [
