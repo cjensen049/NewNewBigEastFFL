@@ -356,7 +356,10 @@ def _run_scrape_dynasty_sources(args: argparse.Namespace, db_path: str, cfg: dic
 
 def _run_snapshot_dynasty(args: argparse.Namespace, db_path: str) -> None:
     """Freeze the current dynasty rankings under a named checkpoint."""
-    from fantasy_analyzer.analysis.dynasty_rankings import snapshot_dynasty_rankings
+    from fantasy_analyzer.analysis.dynasty_rankings import (
+        snapshot_dynasty_rankings,
+        sources_missing_picks,
+    )
 
     con = sqlite3.connect(db_path)
     try:
@@ -367,6 +370,12 @@ def _run_snapshot_dynasty(args: argparse.Namespace, db_path: str) -> None:
             print("No league found", file=sys.stderr)
             sys.exit(1)
         league_id, season = row
+
+        # Fail the refresh workflow before it commits rankings with zeroed draft capital
+        missing = sources_missing_picks(con)
+        if missing:
+            print(f"No draft pick values for: {', '.join(missing)}. Nothing snapshotted.", file=sys.stderr)
+            sys.exit(1)
 
         snapshot_dynasty_rankings(con, league_id, season, args.checkpoint)
         print(f"  Snapshotted dynasty rankings: {args.checkpoint} ({season})")

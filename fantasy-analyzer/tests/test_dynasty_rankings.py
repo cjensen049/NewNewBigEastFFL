@@ -15,6 +15,7 @@ from fantasy_analyzer.analysis.dynasty_rankings import (
     get_dynasty_rankings_checkpoints,
     get_dynasty_rankings_snapshot,
     snapshot_dynasty_rankings,
+    sources_missing_picks,
 )
 from fantasy_analyzer.db.schema import DDL
 
@@ -335,3 +336,13 @@ class TestCheckpointSnapshots:
 
         checkpoints = get_dynasty_rankings_checkpoints(db, "L1", 2026)
         assert [c["checkpoint"] for c in checkpoints] == ["week1", "trade_deadline"]
+
+
+def test_sources_missing_picks(db):
+    _add_player_value(db, "fantasycalc", "p1", 8000)
+    assert sources_missing_picks(db) == ["fantasycalc"]
+    db.execute(
+        "INSERT INTO pick_dynasty_values (source, season, round, tier, value, scraped_at) "
+        "VALUES ('fantasycalc', 2027, 1, 'mid', 3000, 'now')"
+    )
+    assert sources_missing_picks(db) == []

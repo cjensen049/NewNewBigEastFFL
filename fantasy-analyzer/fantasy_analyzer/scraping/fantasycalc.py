@@ -2,9 +2,9 @@
 
 Fetches the live values feed from the FantasyCalc API. Unlike DynastyProcess,
 FantasyCalc tags every player with a `sleeperId`, so no name matching is
-needed. Draft picks are returned in the same list, named like "2026 Pick
-1.01" — identical format to DynastyProcess, parsed via the shared
-fantasy_analyzer.scraping.pick_names helper.
+needed. Draft picks are returned in the same list, named like "2027 1st
+(Early)", or just "2028 1st" for classes it doesn't split into tiers. (Slot
+names like "2027 Pick 1.01" go through the shared pick_names helper.)
 
 NumQbs=2 (SuperFlex) is hardcoded since NNBE is always superflex.
 """
@@ -12,6 +12,7 @@ NumQbs=2 (SuperFlex) is hardcoded since NNBE is always superflex.
 from __future__ import annotations
 
 import logging
+import re
 import sqlite3
 from datetime import datetime, timezone
 
@@ -23,6 +24,7 @@ log = logging.getLogger(__name__)
 
 _VALUES_URL = "https://api.fantasycalc.com/values/current"
 _SOURCE = "fantasycalc"
+_ROUND_PICK = re.compile(r"(\d{4})\s+(\d+)(?:st|nd|rd|th)(?:\s+\((Early|Mid|Late)\))?$")
 
 
 def _fetch_values() -> list[dict]:
@@ -31,6 +33,35 @@ def _fetch_values() -> list[dict]:
     resp = httpx.get(_VALUES_URL, params=params, timeout=30.0, follow_redirects=True)
     resp.raise_for_status()
     return resp.json()
+
+
+def pick_values(items: list[dict]) -> dict[tuple[int, int, str], float]:
+    """{(season, round, tier): value} for the draft picks in a values feed.
+
+    An untiered "2028 1st" stands in as the mid tier, but only when that season
+    and round have no tiered prices of their own.
+    """
+    buckets: dict[tuple[int, int, str | None], list[float]] = {}
+    for item in items:
+        player = item.get("player") or {}
+        value = float(item.get("value") or 0)
+        if player.get("position") != "PICK" or value <= 0:
+            continue
+        name = (player.get("name") or "").strip()
+        match = _ROUND_PICK.match(name)
+        if match:
+            key = (int(match[1]), int(match[2]), match[3].lower() if match[3] else None)
+        else:
+            key = parse_pick_name(name)
+        if key:
+            buckets.setdefault(key, []).append(value)
+
+    tiered = {(season, rnd) for season, rnd, tier in buckets if tier}
+    return {
+        (season, rnd, tier or "mid"): sum(vals) / len(vals)
+        for (season, rnd, tier), vals in buckets.items()
+        if tier or (season, rnd) not in tiered
+    }
 
 
 def run_fantasycalc_scrape(con: sqlite3.Connection) -> tuple[int, int]:
@@ -48,7 +79,6 @@ def run_fantasycalc_scrape(con: sqlite3.Connection) -> tuple[int, int]:
 
     now = datetime.now(timezone.utc).isoformat()
     player_inserts: list[tuple] = []
-    pick_buckets: dict[tuple, list[float]] = {}
     unmatched = 0
 
     for item in items:
@@ -61,11 +91,6 @@ def run_fantasycalc_scrape(con: sqlite3.Connection) -> tuple[int, int]:
             continue
 
         if player.get("position") == "PICK":
-            parsed = parse_pick_name(player.get("name") or "")
-            if not parsed:
-                continue
-            season, rnd, tier = parsed
-            pick_buckets.setdefault((season, rnd, tier), []).append(value)
             continue
 
         sleeper_id = player.get("sleeperId")
@@ -85,10 +110,7 @@ def run_fantasycalc_scrape(con: sqlite3.Connection) -> tuple[int, int]:
         "  Player matches: %d stored, %d unmatched", len(player_inserts), unmatched
     )
 
-    pick_inserts = [
-        (season, rnd, tier, sum(vals) / len(vals), now)
-        for (season, rnd, tier), vals in pick_buckets.items()
-    ]
+    pick_inserts = [(*key, value, now) for key, value in pick_values(items).items()]
     log.info("  Pick values: %d stored", len(pick_inserts))
 
     # Write to DB atomically — scoped to this source so other sources'

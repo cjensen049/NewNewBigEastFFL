@@ -542,6 +542,15 @@ def compute_dynasty_rankings_overall(
 # Checkpoint snapshots
 # ---------------------------------------------------------------------------
 
+def sources_missing_picks(con: sqlite3.Connection) -> list[str]:
+    """Sources with player values but no pick values: their draft capital would
+    silently be zero, which usually means the source renamed its picks."""
+    return [
+        source for source in get_available_dynasty_sources(con)
+        if not con.execute("SELECT 1 FROM pick_dynasty_values WHERE source = ? LIMIT 1", (source,)).fetchone()
+    ]
+
+
 def snapshot_dynasty_rankings(
     con: sqlite3.Connection, league_id: str, season: int, checkpoint: str
 ) -> None:
