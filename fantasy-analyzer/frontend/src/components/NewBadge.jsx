@@ -14,7 +14,7 @@ export function usePlayoffSpotlight() {
 
 export default function NewBadge() {
   return (
-    <span style={{ background: 'var(--gold)', color: 'var(--bg-page)', borderRadius: '4px', padding: '1px 6px', fontSize: '10px', fontWeight: 700, letterSpacing: '1px', verticalAlign: 'middle' }}>
+    <span style={{ background: 'var(--gold)', color: 'var(--bg-page)', borderRadius: '4px', padding: '1px 4px', fontSize: '10px', fontWeight: 700, letterSpacing: '0.5px', verticalAlign: 'middle' }}>
       NEW
     </span>
   )

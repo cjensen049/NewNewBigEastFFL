@@ -239,7 +239,10 @@ body {
 .sidebar-sub-item.sidebar-highlight {
   background: rgba(227, 179, 65, 0.14);
   color: var(--text-primary);
-  padding-right: 8px;
+  /* tighter so the label and NEW badge fit the 220px sidebar */
+  padding-right: 2px;
+  gap: 5px;
+  font-size: 13px;
 }
 .sidebar-sub-item.sidebar-highlight:not(.active) {
   border-left-color: var(--gold);
