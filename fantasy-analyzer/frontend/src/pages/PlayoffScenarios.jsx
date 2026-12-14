@@ -169,11 +169,15 @@ export default function PlayoffScenarios() {
             <tbody>
               {data.teams.map(t => (
                 <tr key={t.owner} className="standings-row" onClick={() => setSelected(t.owner)} style={{ cursor: 'pointer' }}>
-                  <td style={{ ...td, fontFamily: 'var(--font-display)', fontSize: '22px' }}>{seedLabel(t.projected_seed)}</td>
+                  <td style={td}>
+                    <div style={{ fontFamily: 'var(--font-display)', fontSize: '22px' }}>{seedLabel(t.projected_seed)}</div>
+                    <span className="fs-body" style={{ display: 'inline-block', padding: '2px 7px', borderRadius: '6px', fontWeight: 700, color: STATUS_COLOR[t.status], background: `color-mix(in srgb, ${STATUS_COLOR[t.status]} 18%, transparent)` }}>
+                      {t.status}
+                    </span>
+                  </td>
                   <td style={td}>
                     <div style={{ fontWeight: 600 }}>{t.owner}</div>
                     <div className="fs-label" style={{ color: 'var(--text-muted)' }}>{t.wins}-{t.losses} · {t.points_for.toFixed(2)}</div>
-                    <div className="fs-label" style={{ color: STATUS_COLOR[t.status], fontWeight: 600 }}>{t.status}</div>
                   </td>
                   <td style={td}>
                     {data.started && <div>{t.week_points.toFixed(2)}</div>}
