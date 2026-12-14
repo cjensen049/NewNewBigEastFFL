@@ -20,8 +20,9 @@ async function fetchJson(url) {
 
 const panel = { background: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: '10px', overflow: 'hidden', marginBottom: '20px' }
 const panelHeader = { padding: '12px 16px', borderBottom: '1px solid var(--border)', fontWeight: 600, color: 'var(--text-primary)' }
-const th = { padding: '8px 10px', textAlign: 'left', letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--text-faint)', background: 'var(--bg-page)', whiteSpace: 'nowrap' }
-const td = { padding: '9px 10px', borderTop: '1px solid var(--border)', whiteSpace: 'nowrap', verticalAlign: 'top' }
+const th = { padding: '8px 8px', textAlign: 'left', letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--text-faint)', background: 'var(--bg-page)', whiteSpace: 'nowrap' }
+const td = { padding: '9px 8px', borderTop: '1px solid var(--border)', whiteSpace: 'nowrap', verticalAlign: 'top' }
+const ODDS_LABELS = ['#1', '#2', '#3', '#4', '#5', '#6', 'Out']
 const wrapTd = { ...td, whiteSpace: 'normal' }
 
 const STATUS_COLOR = { Clinched: 'var(--green)', 'In on points': 'var(--green)', Alive: 'var(--gold)', Eliminated: 'var(--brand-red)' }
@@ -156,28 +157,39 @@ export default function PlayoffScenarios() {
       <div style={panel}>
         <div style={panelHeader}>{data.final ? 'Final seeds' : 'Most likely seeds'}</div>
         <div style={{ overflowX: 'auto' }}>
+          {/* Wide screens get one column per seed; narrower ones get a single Odds column */}
           <table className="nnbe-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead className="nnbe-table-header-sm">
               <tr>
-                {['Seed', 'Owner', 'Record', 'Points', `Week ${data.week}`, 'Status', '#1', '#2', '#3', '#4', '#5', '#6', 'Out'].map(h => <th key={h} style={th}>{h}</th>)}
+                {['Seed', 'Team', `Week ${data.week}`].map(h => <th key={h} style={th}>{h}</th>)}
+                {ODDS_LABELS.map(h => <th key={h} className="hidden lg:table-cell" style={th}>{h}</th>)}
+                <th className="lg:hidden" style={th}>Odds</th>
               </tr>
             </thead>
             <tbody>
               {data.teams.map(t => (
                 <tr key={t.owner} className="standings-row" onClick={() => setSelected(t.owner)} style={{ cursor: 'pointer' }}>
                   <td style={{ ...td, fontFamily: 'var(--font-display)', fontSize: '22px' }}>{seedLabel(t.projected_seed)}</td>
-                  <td style={{ ...td, fontWeight: 600 }}>{t.owner}</td>
-                  <td style={td}>{t.wins}-{t.losses}</td>
-                  <td style={td}>{t.points_for.toFixed(2)}</td>
                   <td style={td}>
-                    {data.started ? t.week_points.toFixed(2) : 'proj'}
-                    {!data.final && <span style={{ color: 'var(--text-muted)' }}> {data.started ? `(proj ${t.week_projected.toFixed(1)})` : t.week_projected.toFixed(1)}</span>}
+                    <div style={{ fontWeight: 600 }}>{t.owner}</div>
+                    <div className="fs-label" style={{ color: 'var(--text-muted)' }}>{t.wins}-{t.losses} · {t.points_for.toFixed(2)}</div>
+                    <div className="fs-label" style={{ color: STATUS_COLOR[t.status], fontWeight: 600 }}>{t.status}</div>
+                  </td>
+                  <td style={td}>
+                    {data.started && <div>{t.week_points.toFixed(2)}</div>}
+                    {!data.final && <div className="fs-label" style={{ color: 'var(--text-muted)' }}>proj {t.week_projected.toFixed(1)}</div>}
                     <div className="fs-label" style={{ color: 'var(--text-faint)' }}>vs {t.opponent}</div>
                   </td>
-                  <td style={{ ...td, color: STATUS_COLOR[t.status], fontWeight: 600 }}>{t.status}</td>
                   {t.odds.map((p, i) => (
-                    <td key={i} style={{ ...td, color: p ? 'var(--text-primary)' : 'var(--text-faint)', fontWeight: p >= 0.5 ? 700 : 400 }}>{pct(p)}</td>
+                    <td key={i} className="hidden lg:table-cell" style={{ ...td, color: p ? 'var(--text-primary)' : 'var(--text-faint)', fontWeight: p >= 0.5 ? 700 : 400 }}>{pct(p)}</td>
                   ))}
+                  <td className="lg:hidden" style={td}>
+                    {t.odds.map((p, i) => p > 0 && (
+                      <div key={i} style={{ fontWeight: p >= 0.5 ? 700 : 400 }}>
+                        <span style={{ color: 'var(--text-muted)' }}>{ODDS_LABELS[i]}</span> {pct(p)}
+                      </div>
+                    ))}
+                  </td>
                 </tr>
               ))}
             </tbody>
