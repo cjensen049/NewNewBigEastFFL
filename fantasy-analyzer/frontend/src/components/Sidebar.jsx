@@ -14,7 +14,7 @@
  */
 import { useEffect, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
-import NewBadge, { usePlayoffSpotlight } from './NewBadge'
+import NewBadge, { usePlayoffSpotlight, SHOW_PLAYOFF_SCENARIOS } from './NewBadge'
 
 const LEAGUE_SUBS = [
   { tab: 'inseason',  label: 'In-Season',      emoji: '📅' },
@@ -117,7 +117,7 @@ function SidebarLeafOrBranch({ emoji, label, href, isActive, subItems, onNavClic
 function SidebarContent({ onNavClick, isMobile }) {
   const location = useLocation()
   const spotlight = usePlayoffSpotlight()
-  const leagueSubs = LEAGUE_SUBS.map(sub => ({ ...sub, highlight: spotlight && sub.tab === 'scenarios' }))
+  const leagueSubs = LEAGUE_SUBS.filter(sub => SHOW_PLAYOFF_SCENARIOS || sub.tab !== 'scenarios').map(sub => ({ ...sub, highlight: spotlight && sub.tab === 'scenarios' }))
   const searchParams = new URLSearchParams(location.search)
 
   const isLeague = location.pathname.startsWith('/league')

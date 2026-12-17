@@ -4,12 +4,16 @@
  */
 import { useQuery } from '@tanstack/react-query'
 
+// Master switch for the Playoff Scenarios page: its menu entries and every link to it.
+// Off since December 2026; set to true around week 12 next season.
+export const SHOW_PLAYOFF_SCENARIOS = false
+
 export function usePlayoffSpotlight() {
   const { data } = useQuery({
     queryKey: ['playoff-spotlight'],
     queryFn: () => fetch('/api/in-season/playoff-spotlight').then(r => r.json()),
   })
-  return Boolean(data?.show)
+  return SHOW_PLAYOFF_SCENARIOS && Boolean(data?.show)
 }
 
 export default function NewBadge() {

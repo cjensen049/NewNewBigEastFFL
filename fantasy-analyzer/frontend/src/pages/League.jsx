@@ -17,6 +17,7 @@ import Schedule from './Schedule'
 import PowerRankingsTab from './PowerRankingsTab'
 import VsProjection from './VsProjection'
 import PlayoffScenarios from './PlayoffScenarios'
+import { SHOW_PLAYOFF_SCENARIOS } from '../components/NewBadge'
 
 const TABS = [
   { id: 'inseason',  label: '📅 In-Season' },
@@ -27,11 +28,13 @@ const TABS = [
   { id: 'h2h',       label: '⚔️ Head-to-Head' },
   { id: 'draft',     label: '📋 Draft' },
   { id: 'schedule',  label: '🗓 Schedule' },
-]
+].filter(t => SHOW_PLAYOFF_SCENARIOS || t.id !== 'scenarios')
 
 export default function League() {
   const [searchParams, setSearchParams] = useSearchParams()
-  const tab = searchParams.get('tab') || 'inseason'
+  // Unknown or switched-off tabs (old links) fall back to In-Season
+  const requested = searchParams.get('tab')
+  const tab = TABS.some(t => t.id === requested) ? requested : 'inseason'
 
   return (
     <div>
